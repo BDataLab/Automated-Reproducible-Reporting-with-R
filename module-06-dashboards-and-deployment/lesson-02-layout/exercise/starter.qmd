@@ -1,0 +1,30 @@
+---
+title: "Exercise 6.2"
+format: dashboard
+---
+
+```{r}
+#| label: setup
+#| include: false
+source("../R/epi_functions.R")
+linelist <- read_csv("../data/clean/linelist_clean.csv", show_col_types = FALSE)
+```
+
+## Row
+
+```{r}
+#| title: "Cases per week"
+epi_curve(linelist)
+```
+
+### Column {.tabset}
+
+```{r}
+#| title: "By state"
+count_pct(linelist, state) |>
+  arrange(desc(cases)) |>
+  knitr::kable(format = "html", col.names = c("State", "Cases", "%"))
+```
+
+<!-- TODO: add a second tab titled "By sex": a table of cases by sex, made with count_pct(linelist, sex) -->
+<!-- Write a chunk like the one for "By state". -->

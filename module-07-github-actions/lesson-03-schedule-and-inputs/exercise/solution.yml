@@ -1,0 +1,22 @@
+name: Build
+
+on:
+  schedule:
+    - cron: "30 7 * * 3"
+  workflow_dispatch:
+    inputs:
+      week:
+        description: "Week to build"
+        required: false
+        default: ""
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the project files
+        uses: actions/checkout@v7
+      - name: Build the site
+        env:
+          WEEK: ${{ inputs.week }}
+        run: Rscript scripts/06-build-site.R $WEEK

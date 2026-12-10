@@ -1,0 +1,23 @@
+---
+title: "Exercise report"
+params:
+  state: "All"
+format: typst
+execute:
+  echo: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(here)
+source(here("R", "epi_functions.R"))
+all_data <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+```
+
+```{r}
+# TODO 1: filter all_data to params$state (unless it is "All") and call the result linelist
+linelist <- all_data
+```
+
+<!-- TODO 2: write the sentence "Cases in <state>: <number>." with inline code -->

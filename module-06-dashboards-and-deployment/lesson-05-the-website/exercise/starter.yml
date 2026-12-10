@@ -1,0 +1,6 @@
+# TODO 1: make this a website project that saves the pages in ../exercise-docs
+project:
+  type: default
+
+# TODO 2: add a title, and a navbar with two links on the left:
+#         "Home" (index.qmd) and "About" (about.qmd)

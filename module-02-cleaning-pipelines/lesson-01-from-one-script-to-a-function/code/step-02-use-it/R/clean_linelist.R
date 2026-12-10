@@ -1,0 +1,36 @@
+# clean_linelist.R
+# Reusable functions for the cleaning pipeline (Module 2).
+#
+# SIMULATED DATA: state and LGA names are real places, but every case is invented.
+# This file only DEFINES functions. Load it with:  source(here("R", "clean_linelist.R"))
+
+library(readr)
+library(dplyr)
+library(stringr)
+library(lubridate)
+library(here)
+
+# Clean a raw line list (every column read as text). Works for one week or many.
+clean_linelist <- function(raw) {
+  raw |>
+    # blanks and the word "unknown" become real missing values (NA)
+    mutate(across(everything(), ~ str_squish(.x))) |>
+    mutate(across(everything(), ~ na_if(.x, ""))) |>
+    mutate(across(everything(), ~ na_if(.x, "unknown"))) |>
+    # state: remove the word "State", fix capitals
+    mutate(state = str_to_title(str_remove(state, "(?i) *state$"))) |>
+    # sex: F / female / f -> Female ; M / male / m -> Male
+    mutate(sex = case_when(
+      str_to_lower(sex) %in% c("f", "female") ~ "Female",
+      str_to_lower(sex) %in% c("m", "male")   ~ "Male",
+      TRUE ~ NA_character_)) |>
+    # dates: accept 2026-09-29 and 29/09/2026
+    mutate(across(c(report_date, onset_date),
+                  ~ as_date(parse_date_time(.x, orders = c("Ymd", "dmY"))))) |>
+    # age: a number; impossible values become missing
+    mutate(age = suppressWarnings(as.numeric(age)),
+           age = if_else(age < 0 | age > 110, NA_real_, age)) |>
+    # one row per case, and the reporting week
+    distinct(case_id, .keep_all = TRUE) |>
+    mutate(epi_week = format(report_date, "%G-W%V"), .before = report_date)
+}

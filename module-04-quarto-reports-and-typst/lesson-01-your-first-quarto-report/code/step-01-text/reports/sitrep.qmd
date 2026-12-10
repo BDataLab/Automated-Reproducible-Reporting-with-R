@@ -1,0 +1,8 @@
+---
+title: "Weekly Situation Report"
+format: typst
+---
+
+# Summary
+
+This is my first Quarto report. Everything in it is written in a plain text file, and the PDF is made by pressing Render.

@@ -1,0 +1,352 @@
+#@ lesson-01-first-dashboard | step-01-a-dashboard-file | dash | yaml
+---
+title: "Outbreak dashboard"
+format: dashboard
+---
+
+#@ lesson-01-first-dashboard | step-01-a-dashboard-file | dash | setup
+```{r}
+#| label: setup
+#| include: false
+# this file is in the site/ folder, so the project is one folder up: "../"
+source("../R/epi_functions.R")
+linelist <- read_csv("../data/clean/linelist_clean.csv", show_col_types = FALSE)
+
+deaths <- sum(linelist$outcome == "Died", na.rm = TRUE)
+cfr    <- cfr_ci(deaths, nrow(linelist))
+```
+
+#@ lesson-01-first-dashboard | step-01-a-dashboard-file | dash | row_boxes
+## Row
+
+#@ lesson-01-first-dashboard | step-01-a-dashboard-file | dash | vb_cases
+```{r}
+#| content: valuebox
+#| title: "Cases"
+list(icon = "people", color = "primary", value = nrow(linelist))
+```
+
+#@ lesson-01-first-dashboard | step-02-more-boxes | dash | vb_deaths
+```{r}
+#| content: valuebox
+#| title: "Deaths"
+list(icon = "heart-pulse", color = "danger", value = deaths)
+```
+
+#@ lesson-01-first-dashboard | step-02-more-boxes | dash | vb_cfr
+```{r}
+#| content: valuebox
+#| title: "Case fatality rate"
+list(icon = "percent", color = "warning", value = paste0(cfr[["cfr_pct"]], "%"))
+```
+
+#@ lesson-01-first-dashboard | step-02-more-boxes | dash | vb_peak
+```{r}
+#| content: valuebox
+#| title: "Peak week"
+list(icon = "calendar-event", color = "info", value = peak_week(linelist))
+```
+
+#@ lesson-01-first-dashboard | step-03-a-chart | dash | row_boxes
+## Row {height=20%}
+
+#@ lesson-01-first-dashboard | step-03-a-chart | dash | row_chart
+## Row
+
+```{r}
+#| title: "Cases per week"
+epi_curve(linelist)
+```
+
+#@ lesson-02-layout | step-01-side-by-side | dash | row_chart
+## Row
+
+```{r}
+#| title: "Cases per week"
+epi_curve(linelist)
+```
+
+```{r}
+#| title: "Cases by state"
+count_pct(linelist, state) |>
+  arrange(desc(cases)) |>
+  knitr::kable(format = "html", col.names = c("State", "Cases", "%"))
+```
+
+#@ lesson-02-layout | step-02-tabs | dash | row_chart
+## Row
+
+```{r}
+#| title: "Cases per week"
+epi_curve(linelist)
+```
+
+### Column {.tabset}
+
+```{r}
+#| title: "By state"
+count_pct(linelist, state) |>
+  arrange(desc(cases)) |>
+  knitr::kable(format = "html", col.names = c("State", "Cases", "%"))
+```
+
+```{r}
+#| title: "By age and sex"
+age_sex_pyramid(linelist)
+```
+
+#@ lesson-02-layout | step-03-two-pages | dash | h_overview | before=row_boxes
+# Overview
+
+#@ lesson-02-layout | step-03-two-pages | dash | row_chart
+## Row
+
+```{r}
+#| title: "Cases per week"
+epi_curve(linelist)
+```
+
+#@ lesson-02-layout | step-03-two-pages | dash | page_details
+# Details
+
+## Row {.tabset}
+
+```{r}
+#| title: "By state"
+count_pct(linelist, state) |>
+  arrange(desc(cases)) |>
+  knitr::kable(format = "html", col.names = c("State", "Cases", "%"))
+```
+
+```{r}
+#| title: "By age and sex"
+age_sex_pyramid(linelist)
+```
+
+#@ lesson-03-one-tab-per-state | step-01-a-loop | dash | page_states
+# By state
+
+## Row {.tabset}
+
+```{r}
+#| results: asis
+states <- sort(unique(linelist$state))
+
+for (st in states) {
+  cat("### ", st, "\n\n", sep = "")      # a level-3 heading makes one tab
+  print(epi_curve(filter(linelist, state == st)))
+  cat("\n\n")
+}
+```
+
+#@ lesson-03-one-tab-per-state | step-02-numbers-in-each-tab | dash | page_states
+# By state
+
+## Row {.tabset}
+
+```{r}
+#| results: asis
+states <- sort(unique(linelist$state))
+
+for (st in states) {
+  one    <- filter(linelist, state == st)
+  died   <- sum(one$outcome == "Died", na.rm = TRUE)
+  cat("### ", st, "\n\n", sep = "")
+  cat(sprintf("**%s:** %d cases, %d deaths, peak in week %s.\n\n", st, nrow(one), died, peak_week(one)))
+  print(epi_curve(one))
+  cat("\n\n")
+}
+```
+
+#@ lesson-03-one-tab-per-state | step-03-choose-the-week | dash | yaml
+---
+title: "Outbreak dashboard"
+format: dashboard
+params:
+  week_to: "2026-W46"
+---
+
+#@ lesson-03-one-tab-per-state | step-03-choose-the-week | dash | setup
+```{r}
+#| label: setup
+#| include: false
+# this file is in the site/ folder, so the project is one folder up: "../"
+source("../R/epi_functions.R")
+linelist <- read_csv("../data/clean/linelist_clean.csv", show_col_types = FALSE) |>
+  filter(epi_week <= params$week_to)                # only the weeks up to the parameter
+
+deaths <- sum(linelist$outcome == "Died", na.rm = TRUE)
+cfr    <- cfr_ci(deaths, nrow(linelist))
+```
+
+#@ lesson-04-the-reports-page | step-01-copy-the-pdfs | rhelp | head
+# site_helpers.R
+# Small helpers that build and check the website. Used by site/reports.qmd and scripts/06-build-site.R.
+#
+# SIMULATED DATA: state and LGA names are real places, but every case is invented.
+
+library(here)
+library(readr)
+library(dplyr)
+library(stringr)
+
+#@ lesson-04-the-reports-page | step-01-copy-the-pdfs | rhelp | copy_reports
+# copy the PDFs the reports script made into the site, so the links work. Returns how many.
+copy_reports <- function(from = here("output", "reports"), to = here("site", "reports")) {
+  dir.create(to, recursive = TRUE, showWarnings = FALSE)
+  unlink(list.files(to, pattern = "[.]pdf$", full.names = TRUE))      # no old reports left behind
+  pdfs <- list.files(from, pattern = "[.]pdf$", full.names = TRUE)
+  file.copy(pdfs, to)
+  length(pdfs)
+}
+
+#@ lesson-04-the-reports-page | step-02-the-links-table | rhelp | reports_table
+# a Markdown table of links, one row per report that worked
+reports_table <- function(manifest) {
+  ok   <- manifest[manifest$status == "ok", ]
+  rows <- sprintf("| %s | %s | [PDF](reports/%s) |", ok$state, ok$week_to, ok$file)
+  c("| Area | Last week | Report |", "|:-----|:----------|:-------|", rows)
+}
+
+#@ lesson-04-the-reports-page | step-02-the-links-table | repqmd | yaml
+---
+title: "Reports"
+---
+
+#@ lesson-04-the-reports-page | step-02-the-links-table | repqmd | setup
+```{r}
+#| include: false
+source("../R/site_helpers.R")
+manifest <- read_csv("../output/reports/manifest.csv", show_col_types = FALSE)
+```
+
+#@ lesson-04-the-reports-page | step-02-the-links-table | repqmd | intro
+One PDF for the whole country and one for each state. They are rebuilt every week.
+
+#@ lesson-04-the-reports-page | step-02-the-links-table | repqmd | table
+```{r}
+#| echo: false
+#| results: asis
+cat(reports_table(manifest), sep = "\n")
+```
+
+#@ lesson-04-the-reports-page | step-03-a-button-on-the-dashboard | dash | yaml
+---
+title: "Outbreak dashboard"
+format:
+  dashboard:
+    nav-buttons:
+      - icon: file-earmark-pdf
+        href: reports.html
+        text: Reports
+params:
+  week_to: "2026-W46"
+---
+
+#@ lesson-05-the-website | step-01-the-project-file | yml | project
+project:
+  type: website
+  output-dir: ../docs
+
+#@ lesson-05-the-website | step-02-the-navbar | yml | website
+website:
+  title: "Outbreak dashboard"
+  navbar:
+    left:
+      - href: index.qmd
+        text: Dashboard
+      - href: reports.qmd
+        text: Reports
+
+#@ lesson-05-the-website | step-02-the-navbar | yml | format
+format:
+  html:
+    theme: cosmo
+
+#@ lesson-05-the-website | step-03-a-footer | yml | website
+website:
+  title: "Outbreak dashboard"
+  page-footer: "SIMULATED DATA for training. Made with R and Quarto · Business Data Laboratory"
+  navbar:
+    left:
+      - href: index.qmd
+        text: Dashboard
+      - href: reports.qmd
+        text: Reports
+
+#@ lesson-06-publish | step-01-nojekyll | rhelp | nojekyll
+# a ".nojekyll" file tells GitHub Pages to publish the folder exactly as it is
+write_nojekyll <- function(dir = here("docs")) {
+  invisible(file.create(file.path(dir, ".nojekyll")))
+}
+
+#@ lesson-06-publish | step-02-check-links | rhelp | check_links
+# look at every page in the folder: do the files its links point to exist?
+# Returns one row per BROKEN link (an empty table means all is well).
+check_links <- function(dir = here("docs")) {
+  pages <- list.files(dir, pattern = "[.]html$", full.names = TRUE)
+  found <- lapply(pages, function(p) {
+    html  <- paste(readLines(p, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+    links <- str_match_all(html, "(?:href|src)=\"([^\"#?]+)")[[1]][, 2]
+    links <- unique(links[!str_detect(links, "^(https?:|mailto:|data:|//)")])
+    if (!length(links)) return(NULL)
+    missing <- !file.exists(file.path(dirname(p), links))
+    if (!any(missing)) return(NULL)
+    tibble::tibble(page = basename(p), link = links[missing])
+  })
+  bind_rows(found)
+}
+
+#@ lesson-06-publish | step-03-data-up-to | dash | vb_week | before=row_chart
+```{r}
+#| content: valuebox
+#| title: "Data up to"
+list(icon = "clock-history", color = "secondary", value = params$week_to)
+```
+
+#@ lesson-07-keep-it-up-to-date | step-01-one-script | script | head
+# scripts/06-build-site.R
+# Build the whole website: the reports, the dashboard, the reports page, and a check.
+#
+# Usage:   Rscript scripts/06-build-site.R             (the last week in the data)
+#          Rscript scripts/06-build-site.R 2026-W44    (as of that week)
+
+library(here)
+library(readr)
+library(quarto)
+source(here("R", "site_helpers.R"))
+
+linelist <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+args     <- commandArgs(trailingOnly = TRUE)          # what you type after the file name
+week_to  <- if (length(args) >= 1) args[1] else max(linelist$epi_week)
+started  <- Sys.time()
+
+#@ lesson-07-keep-it-up-to-date | step-01-one-script | script | copy
+cat("Copying the PDFs into the site\n")
+n_pdf <- copy_reports()
+
+#@ lesson-07-keep-it-up-to-date | step-01-one-script | script | site
+cat("Building the website\n")
+quarto_render(here("site"), execute_params = list(week_to = week_to), quiet = TRUE)
+write_nojekyll()
+
+#@ lesson-07-keep-it-up-to-date | step-01-one-script | script | end
+secs <- as.numeric(difftime(Sys.time(), started, units = "secs"))
+cat(sprintf("\nSite for %s built in %.0f s: %d reports\n", week_to, secs, n_pdf))
+
+#@ lesson-07-keep-it-up-to-date | step-02-the-reports-too | script | reports | before=copy
+cat("Making the reports for", week_to, "\n")
+res <- system2("Rscript", c(shQuote(here("scripts", "05-render-reports.R")), week_to))
+if (res != 0) cat("Some reports failed: they are left out of the list\n")
+
+#@ lesson-07-keep-it-up-to-date | step-03-check-and-exit | script | check | before=end
+cat("Checking the links\n")
+broken <- check_links()
+if (nrow(broken) > 0) print(broken)
+
+#@ lesson-07-keep-it-up-to-date | step-03-check-and-exit | script | end
+secs <- as.numeric(difftime(Sys.time(), started, units = "secs"))
+cat(sprintf("\nSite for %s built in %.0f s: %d reports, %d broken links\n", week_to, secs, n_pdf, nrow(broken)))
+
+# tell the computer whether it worked: 0 = fine, 1 = a link is broken
+if (nrow(broken) > 0) quit(status = 1)

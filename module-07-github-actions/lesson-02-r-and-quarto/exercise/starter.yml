@@ -1,0 +1,16 @@
+name: Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the project files
+        uses: actions/checkout@v7
+      # TODO 1: set up R           (uses: r-lib/actions/setup-r@v2)
+      # TODO 2: set up Quarto      (uses: quarto-dev/quarto-actions/setup@v2)
+      # TODO 3: install the packages with r-lib/actions/setup-r-dependencies@v2
+      #         and, under with:, packages: any::here and any::readr (one per line, after a |)
+      # TODO 4: build the site: run: Rscript scripts/06-build-site.R

@@ -1,0 +1,23 @@
+---
+title: "Outbreak dashboard"
+format: dashboard
+---
+
+```{r}
+#| label: setup
+#| include: false
+# this file is in the site/ folder, so the project is one folder up: "../"
+source("../R/epi_functions.R")
+linelist <- read_csv("../data/clean/linelist_clean.csv", show_col_types = FALSE)
+
+deaths <- sum(linelist$outcome == "Died", na.rm = TRUE)
+cfr    <- cfr_ci(deaths, nrow(linelist))
+```
+
+## Row
+
+```{r}
+#| content: valuebox
+#| title: "Cases"
+list(icon = "people", color = "primary", value = nrow(linelist))
+```

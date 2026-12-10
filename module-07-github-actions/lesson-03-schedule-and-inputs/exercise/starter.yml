@@ -1,0 +1,15 @@
+name: Build
+
+# TODO 1: run every Wednesday at 07:30 UTC: schedule, with a cron line:  "30 7 * * 3"
+# TODO 2: keep the button (workflow_dispatch) and give it an input called week (a text, not required)
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the project files
+        uses: actions/checkout@v7
+      # TODO 3: build the site. Pass the week in env: (WEEK: ${{ inputs.week }}) and run: Rscript scripts/06-build-site.R $WEEK
+      #         Do NOT write ${{ inputs.week }} inside run:

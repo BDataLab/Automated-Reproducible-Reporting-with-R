@@ -1,0 +1,23 @@
+name: Publish
+
+on:
+  workflow_dispatch:
+
+# TODO 1: permissions the deploy needs: contents: read, pages: write, id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Get the project files
+        uses: actions/checkout@v7
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+
+  # TODO 2: a second job called deploy:
+  #   - it waits for the build job (needs: build)
+  #   - runs on ubuntu-latest, with timeout-minutes: 10
+  #   - environment: name github-pages
+  #   - one step with uses: actions/deploy-pages@v5 and id: deployment

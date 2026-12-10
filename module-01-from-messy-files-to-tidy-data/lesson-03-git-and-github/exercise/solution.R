@@ -1,0 +1,22 @@
+# Exercise 3: SOLUTION (the commands, run from R so the course tests can run them)
+# In real life you type these in the Terminal: see git-commands.md and EXERCISE.md.
+library(here)
+setwd(here())
+q <- function(x) shQuote(x, type = "cmd")     # quotes text that contains spaces (Windows-safe)
+g <- function(...) system2("git", c("-c", "user.name=CourseTest", "-c", "user.email=test@example.com", ...), stdout = FALSE, stderr = FALSE)
+
+g("init"); g("branch", "-M", "main")
+stopifnot("git init did not create a repository here: stopping before any commit" = dir.exists(".git"))
+writeLines(c("output/", ".Rproj.user/", ".Rhistory", ".RData"), ".gitignore")
+g("add", "."); g("commit", "-m", q("Add project folders and raw data"))
+writeLines("# notes", "notes.md")
+g("add", "."); g("commit", "-m", q("Add a notes file"))
+
+source(here("R", "course-check.R"))
+git <- function(...) suppressWarnings(system2("git", c(...), stdout = TRUE, stderr = TRUE))
+check_that("this project folder is a Git repository", dir.exists(".git"))
+check_that("you have at least 2 commits", length(git("log", "--oneline")) >= 2)
+check_that("you have a .gitignore file", file.exists(".gitignore"))
+check_that("the .gitignore keeps output/ out of Git", any(grepl("^output/?$", readLines(".gitignore"))))
+check_that("nothing is left uncommitted", length(git("status", "--porcelain")) == 0)
+check_summary()

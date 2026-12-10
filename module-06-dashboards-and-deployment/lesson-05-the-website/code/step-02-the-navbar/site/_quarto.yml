@@ -1,0 +1,16 @@
+project:
+  type: website
+  output-dir: ../docs
+
+website:
+  title: "Outbreak dashboard"
+  navbar:
+    left:
+      - href: index.qmd
+        text: Dashboard
+      - href: reports.qmd
+        text: Reports
+
+format:
+  html:
+    theme: cosmo

@@ -1,0 +1,14 @@
+# Files Git should NOT track. Save this as ".gitignore" (with the dot) in your project folder.
+
+# Results are rebuilt by your scripts, so we do not store them
+output/
+
+# RStudio and R housekeeping
+.Rproj.user/
+.Rhistory
+.RData
+.Rapp.history
+
+# Never commit passwords, tokens or real patient data
+.env
+*.secret

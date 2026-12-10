@@ -1,0 +1,62 @@
+---
+title: "Outbreak dashboard"
+format: dashboard
+---
+
+```{r}
+#| label: setup
+#| include: false
+# this file is in the site/ folder, so the project is one folder up: "../"
+source("../R/epi_functions.R")
+linelist <- read_csv("../data/clean/linelist_clean.csv", show_col_types = FALSE)
+
+deaths <- sum(linelist$outcome == "Died", na.rm = TRUE)
+cfr    <- cfr_ci(deaths, nrow(linelist))
+```
+
+## Row {height=20%}
+
+```{r}
+#| content: valuebox
+#| title: "Cases"
+list(icon = "people", color = "primary", value = nrow(linelist))
+```
+
+```{r}
+#| content: valuebox
+#| title: "Deaths"
+list(icon = "heart-pulse", color = "danger", value = deaths)
+```
+
+```{r}
+#| content: valuebox
+#| title: "Case fatality rate"
+list(icon = "percent", color = "warning", value = paste0(cfr[["cfr_pct"]], "%"))
+```
+
+```{r}
+#| content: valuebox
+#| title: "Peak week"
+list(icon = "calendar-event", color = "info", value = peak_week(linelist))
+```
+
+## Row
+
+```{r}
+#| title: "Cases per week"
+epi_curve(linelist)
+```
+
+### Column {.tabset}
+
+```{r}
+#| title: "By state"
+count_pct(linelist, state) |>
+  arrange(desc(cases)) |>
+  knitr::kable(format = "html", col.names = c("State", "Cases", "%"))
+```
+
+```{r}
+#| title: "By age and sex"
+age_sex_pyramid(linelist)
+```

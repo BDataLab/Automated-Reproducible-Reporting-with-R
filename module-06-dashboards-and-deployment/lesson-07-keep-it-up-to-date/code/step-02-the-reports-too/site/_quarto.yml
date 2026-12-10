@@ -1,0 +1,17 @@
+project:
+  type: website
+  output-dir: ../docs
+
+website:
+  title: "Outbreak dashboard"
+  page-footer: "SIMULATED DATA for training. Made with R and Quarto · Business Data Laboratory"
+  navbar:
+    left:
+      - href: index.qmd
+        text: Dashboard
+      - href: reports.qmd
+        text: Reports
+
+format:
+  html:
+    theme: cosmo

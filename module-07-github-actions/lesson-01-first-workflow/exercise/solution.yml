@@ -1,0 +1,13 @@
+name: Hello
+
+on:
+  workflow_dispatch:
+
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the project files
+        uses: actions/checkout@v7
+      - name: Say hello
+        run: echo "Hello from my first workflow"

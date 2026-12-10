@@ -1,0 +1,1225 @@
+#@ lesson-00-baseline | step-00 | qmd | yaml
+---
+title: "Weekly Situation Report"
+subtitle: "Simulated outbreak line list, 2026-W35 to 2026-W46"
+org: "Business Data Laboratory"
+period: "2026-W35 to 2026-W46"
+prepared-by: "Prepared with R, Quarto and Typst · SIMULATED DATA for training"
+format:
+  typst:
+    template-partials:
+      - typst-template.typ
+      - typst-show.typ
+    fig-format: png
+    fig-dpi: 200
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+#@ lesson-00-baseline | step-00 | qmd | setup
+```{r}
+#| label: setup
+#| include: false
+library(here)
+library(knitr)
+source(here("R", "epi_functions.R"))      # the functions from Module 3
+source(here("R", "report_helpers.R"))     # the helpers for this report
+
+linelist   <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+population <- read_csv(here("data", "reference", "population.csv"), show_col_types = FALSE)
+
+# the numbers the text will use
+total      <- nrow(linelist)
+n_weeks    <- n_distinct(linelist$epi_week)
+first_week <- min(linelist$epi_week)
+last_week  <- max(linelist$epi_week)
+by_state   <- count_pct(linelist, state) |> arrange(desc(cases))
+top_state  <- by_state$state[1]
+top_n      <- by_state$cases[1]
+top_pct    <- by_state$percent[1]
+deaths     <- sum(linelist$outcome == "Died", na.rm = TRUE)
+cfr_all    <- cfr_ci(deaths, total)
+```
+
+#@ lesson-00-baseline | step-00 | qmd | h_summary
+# Summary
+
+#@ lesson-00-baseline | step-00 | qmd | p_summary
+Between `r first_week` and `r last_week`, **`r total` cases** were reported in `r n_distinct(linelist$state)` states over `r n_weeks` weeks. `r top_state` reported the most cases (`r top_n`, or `r top_pct`% of the total).
+
+#@ lesson-00-baseline | step-00 | qmd | kpis
+```{r}
+#| results: asis
+cat(kpi_row(
+  values = c(total, deaths, paste0(cfr_all[["cfr_pct"]], "%"), peak_week(linelist)),
+  labels = c("Cases", "Deaths", "Case fatality rate", "Peak week")))
+```
+
+#@ lesson-00-baseline | step-00 | qmd | keymsg
+::: {.callout-note title="Key messages"}
+```{r}
+#| results: asis
+cat(paste0("- ", key_messages(linelist, population)), sep = "\n")
+```
+:::
+
+#@ lesson-00-baseline | step-00 | qmd | h_situation
+# Situation
+
+#@ lesson-00-baseline | step-00 | qmd | p_situation
+@fig-curve shows how the outbreak developed week by week. The peak was in `r peak_week(linelist)`, and the number of cases has fallen since.
+
+#@ lesson-00-baseline | step-00 | qmd | fig_curve
+```{r}
+#| label: fig-curve
+#| fig-cap: "Cases by reporting week."
+#| fig-alt: "Bar chart of cases per week from 2026-W35 to 2026-W46. Cases rise to a peak in W42 and then fall."
+#| fig-width: 7
+#| fig-height: 2.8
+epi_curve(linelist)
+```
+
+#@ lesson-00-baseline | step-00 | qmd | pb1
+{{< pagebreak >}}
+
+#@ lesson-00-baseline | step-00 | qmd | h_place
+# Place
+
+#@ lesson-00-baseline | step-00 | qmd | p_place
+@tbl-state lists the cases in each state. `r top_state` is on top, with `r top_pct`% of all cases.
+
+#@ lesson-00-baseline | step-00 | qmd | tbl_state
+```{r}
+#| label: tbl-state
+#| tbl-cap: "Cases by state."
+kable(by_state,
+      col.names = c("State", "Cases", "% of all cases"),
+      align = "lrr")
+```
+
+#@ lesson-00-baseline | step-00 | qmd | fig_incidence
+```{r}
+#| label: fig-incidence
+#| fig-cap: "Cases per 100,000 people, by state, all weeks together."
+#| fig-width: 7
+#| fig-height: 2.8
+incidence_chart(incidence_table(linelist, population))
+```
+
+#@ lesson-00-baseline | step-00 | qmd | tbl_rates
+```{r}
+#| label: tbl-rates
+#| tbl-cap: "Incidence and case fatality rate by state (95% confidence interval in brackets)."
+inc <- incidence_table(linelist, population)
+cf  <- cfr_table(linelist)
+inc |>
+  left_join(cf, by = c("state", "cases")) |>
+  mutate(cfr_text = sprintf("%.1f (%.1f to %.1f)", cfr_pct, lower, upper)) |>
+  select(state, cases, incidence_per_100k, deaths, cfr_text) |>
+  kable(col.names = c("State", "Cases", "Per 100,000", "Deaths", "CFR % (95% CI)"),
+        align = "lrrrr")
+```
+
+#@ lesson-00-baseline | step-00 | qmd | pb2
+{{< pagebreak >}}
+
+#@ lesson-00-baseline | step-00 | qmd | h_severity
+# Severity
+
+#@ lesson-00-baseline | step-00 | qmd | fig_cfr
+```{r}
+#| label: fig-cfr
+#| fig-cap: "Case fatality rate by state, with 95% confidence intervals."
+#| fig-width: 7
+#| fig-height: 2.8
+cfr_chart(cfr_table(linelist))
+```
+
+#@ lesson-00-baseline | step-00 | qmd | h_people
+# People
+
+#@ lesson-00-baseline | step-00 | qmd | fig_pyramid
+```{r}
+#| label: fig-pyramid
+#| fig-cap: "Cases by age group and sex."
+#| fig-width: 7
+#| fig-height: 2.8
+age_sex_pyramid(linelist)
+```
+
+#@ lesson-00-baseline | step-00 | qmd | pb3
+{{< pagebreak >}}
+
+#@ lesson-00-baseline | step-00 | qmd | h_trend
+# Trend
+
+#@ lesson-00-baseline | step-00 | qmd | fig_trend
+```{r}
+#| label: fig-trend
+#| fig-cap: "Weekly cases and the 3-week average."
+#| fig-width: 7
+#| fig-height: 2.8
+trend_chart(weekly_trend(linelist))
+```
+
+#@ lesson-00-baseline | step-00 | qmd | alert_values
+```{r}
+#| label: alert-values
+#| include: false
+signal  <- latest_week_signal(linelist)
+flagged <- signal$state[signal$signal]
+```
+
+#@ lesson-00-baseline | step-00 | qmd | p_alert
+In the latest week (`r last_week`), `r if (length(flagged) == 0) "no state" else paste(flagged, collapse = " and ")` reported more than 1.5 times its recent average. A signal is a prompt to look closer, not a diagnosis.
+
+#@ lesson-00-baseline | step-00 | qmd | tbl_signal
+```{r}
+#| label: tbl-signal
+#| tbl-cap: "Cases in the latest week against the average of the four weeks before."
+signal |>
+  mutate(signal = if_else(signal, "YES", "no")) |>
+  kable(col.names = c("State", "Latest week", "Average before", "Ratio", "Signal"),
+        align = "lrrrc")
+```
+
+#@ lesson-00-baseline | step-00 | qmd | pb4
+{{< pagebreak >}}
+
+#@ lesson-00-baseline | step-00 | qmd | h_about
+# About this report
+
+#@ lesson-00-baseline | step-00 | qmd | warn
+::: {.callout-warning title="Simulated data"}
+All case data in this report are **simulated**. State and LGA names are real places; every case, date, age and outcome is invented. Not real surveillance data.
+:::
+
+#@ lesson-00-baseline | step-00 | qmd | method
+**Method.** Cases are counted by reporting week (`r first_week` to `r last_week`). Incidence uses the 2006 census population of each state. The case fatality rate is deaths divided by cases, with an exact 95% confidence interval. This report is made by a script: run it again with new data and every number, table and chart updates.
+
+#@ lesson-00-baseline | step-00 | tpl | tpl
+// typst-template.typ
+// The page layout of the report. Quarto fills in the values from the YAML header.
+
+#let brand  = rgb("#034E54")
+#let accent = rgb("#FA7D6B")
+#let soft   = rgb("#E6F0F0")
+
+#let sitrep(
+  title: "Situation report",
+  subtitle: "",
+  org: "",
+  period: "",
+  prepared-by: "",
+  doc,
+) = {
+
+  set page(paper: "a4", margin: (x: 2cm, top: 2.2cm, bottom: 2cm))
+  set text(font: ("Calibri", "Arial", "Liberation Sans"), size: 10pt)
+  set par(justify: false, leading: 0.65em)
+
+  set page(
+    header: context {
+      if counter(page).get().first() > 1 [
+        #set text(8pt, fill: luma(110))
+        #org · #title #h(1fr) #period
+        #line(length: 100%, stroke: 0.4pt + luma(200))
+      ]
+    },
+    footer: context [
+      #set text(8pt, fill: luma(110))
+      #line(length: 100%, stroke: 0.4pt + luma(200))
+      #prepared-by #h(1fr) Page #counter(page).display() of #counter(page).final().first()
+    ],
+  )
+
+  block(width: 100%, fill: brand, inset: 16pt, radius: 3pt)[
+    #set text(fill: white)
+    #grid(columns: (1fr, auto), align: (left, right + horizon),
+      [
+        #text(8.5pt, tracking: 1pt)[#upper(org)]
+        #v(2pt)
+        #text(21pt, weight: "bold")[#title]
+        #v(2pt)
+        #text(11pt)[#subtitle]
+        #v(1pt)
+        #text(9pt)[Reporting period: #period]
+      ],
+      box(fill: white, inset: 5pt, radius: 3pt, image("logo.png", height: 1.4cm)),
+    )
+  ]
+  v(0.8em)
+
+  show heading.where(level: 1): it => {
+    v(0.9em)
+    block(width: 100%, below: 0.6em)[
+      #text(13pt, weight: "bold", fill: brand)[#it.body]
+      #v(-0.45em)
+      #line(length: 100%, stroke: 1.2pt + brand)
+    ]
+  }
+  show figure.caption: set text(8pt, fill: luma(90))
+
+  set table(
+    stroke: (x, y) => if y == 0 { (bottom: 1pt + brand) } else { (bottom: 0.4pt + luma(220)) },
+    fill: (x, y) => if y == 0 { soft } else { none },
+    inset: (x: 6pt, y: 4.5pt),
+  )
+  show table.cell.where(y: 0): set text(weight: "bold", size: 8.5pt)
+
+  doc
+}
+
+// A KPI box:  #kpi("847", "Total cases")
+#let kpi(value, label, color: brand) = block(
+  width: 100%, inset: 9pt, radius: 3pt, stroke: 0.6pt + luma(210), fill: white,
+)[
+  #text(20pt, weight: "bold", fill: color)[#value] \
+  #text(8pt, fill: luma(100))[#label]
+]
+
+#@ lesson-00-baseline | step-00 | show | show
+#show: doc => sitrep(
+$if(title)$  title: "$title$",$endif$
+$if(subtitle)$  subtitle: "$subtitle$",$endif$
+$if(org)$  org: "$org$",$endif$
+$if(period)$  period: "$period$",$endif$
+$if(prepared-by)$  prepared-by: "$prepared-by$",$endif$
+  doc,
+)
+
+#@ lesson-00-baseline | step-00 | rhelp | rhelp
+# report_helpers.R
+# Small helpers for the Quarto report (Module 4).
+#
+# SIMULATED DATA: state and LGA names are real places, but every case is invented.
+
+# A row of KPI boxes. Returns raw Typst for a Quarto chunk with  results: asis
+kpi_row <- function(values, labels) {
+  boxes <- paste0('kpi("', values, '", "', labels, '")', collapse = ", ")
+  paste0("```{=typst}\n#grid(columns: (1fr,) * ", length(values), ", gutter: 8pt, ", boxes, ")\n```")
+}
+
+#@ lesson-01-your-first-parameter | step-01-params-block | qmd | yaml
+---
+title: "Weekly Situation Report"
+subtitle: "Simulated outbreak line list, 2026-W35 to 2026-W46"
+org: "Business Data Laboratory"
+period: "2026-W35 to 2026-W46"
+prepared-by: "Prepared with R, Quarto and Typst · SIMULATED DATA for training"
+params:
+  state: "All"
+format:
+  typst:
+    template-partials:
+      - typst-template.typ
+      - typst-show.typ
+    fig-format: png
+    fig-dpi: 200
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+#@ lesson-01-your-first-parameter | step-01-params-block | qmd | scope_line | before=p_summary
+**Area:** `r params$state`
+
+#@ lesson-01-your-first-parameter | step-02-filter-the-data | qmd | setup
+```{r}
+#| label: setup
+#| include: false
+library(here)
+library(knitr)
+source(here("R", "epi_functions.R"))      # the functions from Module 3
+source(here("R", "report_helpers.R"))     # the helpers for this report
+
+all_data   <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+population <- read_csv(here("data", "reference", "population.csv"), show_col_types = FALSE)
+
+# the parameter chooses what the report is about
+linelist <- if (params$state == "All") all_data else filter(all_data, state == params$state)
+
+# the numbers the text will use
+total      <- nrow(linelist)
+n_weeks    <- n_distinct(linelist$epi_week)
+first_week <- min(linelist$epi_week)
+last_week  <- max(linelist$epi_week)
+by_state   <- count_pct(linelist, state) |> arrange(desc(cases))
+top_state  <- by_state$state[1]
+top_n      <- by_state$cases[1]
+top_pct    <- by_state$percent[1]
+deaths     <- sum(linelist$outcome == "Died", na.rm = TRUE)
+cfr_all    <- cfr_ci(deaths, total)
+```
+
+#@ lesson-01-your-first-parameter | step-03-show-the-area | qmd | setup
+```{r}
+#| label: setup
+#| include: false
+library(here)
+library(knitr)
+source(here("R", "epi_functions.R"))      # the functions from Module 3
+source(here("R", "report_helpers.R"))     # the helpers for this report
+
+all_data   <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+population <- read_csv(here("data", "reference", "population.csv"), show_col_types = FALSE)
+
+# the parameter chooses what the report is about
+area     <- if (params$state == "All") "All states" else params$state
+linelist <- if (params$state == "All") all_data else filter(all_data, state == params$state)
+
+# the numbers the text will use
+total      <- nrow(linelist)
+n_weeks    <- n_distinct(linelist$epi_week)
+first_week <- min(linelist$epi_week)
+last_week  <- max(linelist$epi_week)
+by_state   <- count_pct(linelist, state) |> arrange(desc(cases))
+top_state  <- by_state$state[1]
+top_n      <- by_state$cases[1]
+top_pct    <- by_state$percent[1]
+deaths     <- sum(linelist$outcome == "Died", na.rm = TRUE)
+cfr_all    <- cfr_ci(deaths, total)
+```
+
+#@ lesson-01-your-first-parameter | step-03-show-the-area | qmd | scope_line
+**Area:** `r area`  ·  **Weeks:** `r first_week` to `r last_week`
+
+#@ lesson-02-a-report-that-adapts | step-01-one-flag | qmd | setup
+```{r}
+#| label: setup
+#| include: false
+library(here)
+library(knitr)
+source(here("R", "epi_functions.R"))      # the functions from Module 3
+source(here("R", "report_helpers.R"))     # the helpers for this report
+
+all_data   <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+population <- read_csv(here("data", "reference", "population.csv"), show_col_types = FALSE)
+
+# the parameter chooses what the report is about
+is_all   <- params$state == "All"
+area     <- if (is_all) "All states" else params$state
+linelist <- if (is_all) all_data else filter(all_data, state == params$state)
+
+# the numbers the text will use
+total      <- nrow(linelist)
+n_weeks    <- n_distinct(linelist$epi_week)
+first_week <- min(linelist$epi_week)
+last_week  <- max(linelist$epi_week)
+by_state   <- count_pct(linelist, state) |> arrange(desc(cases))
+top_state  <- by_state$state[1]
+top_n      <- by_state$cases[1]
+top_pct    <- by_state$percent[1]
+deaths     <- sum(linelist$outcome == "Died", na.rm = TRUE)
+cfr_all    <- cfr_ci(deaths, total)
+```
+
+#@ lesson-02-a-report-that-adapts | step-01-one-flag | qmd | fig_curve
+```{r}
+#| label: fig-curve
+#| fig-cap: "Cases by reporting week."
+#| fig-alt: "Bar chart of the number of cases in each reporting week."
+#| fig-width: 7
+#| fig-height: 2.8
+epi_curve(linelist)
+```
+
+#@ lesson-02-a-report-that-adapts | step-01-one-flag | qmd | p_place
+```{r}
+#| results: asis
+#| eval: !expr is_all
+cat("@tbl-state lists the cases in each state. ", top_state, " is on top, with ", top_pct, "% of all cases.", sep = "")
+```
+
+#@ lesson-02-a-report-that-adapts | step-01-one-flag | qmd | tbl_state
+```{r}
+#| results: asis
+#| eval: !expr is_all
+kable(by_state, format = "pipe",
+      caption = "Cases by state. {#tbl-state}",
+      col.names = c("State", "Cases", "% of all cases"),
+      align = "lrr")
+```
+
+#@ lesson-02-a-report-that-adapts | step-01-one-flag | qmd | fig_incidence
+```{r}
+#| label: fig-incidence
+#| fig-cap: "Cases per 100,000 people, by state, all weeks together."
+#| fig-width: 7
+#| fig-height: 2.8
+#| eval: !expr is_all
+incidence_chart(incidence_table(linelist, population))
+```
+
+#@ lesson-02-a-report-that-adapts | step-01-one-flag | qmd | tbl_rates
+```{r}
+#| results: asis
+#| eval: !expr is_all
+inc <- incidence_table(linelist, population)
+cf  <- cfr_table(linelist)
+inc |>
+  left_join(cf, by = c("state", "cases")) |>
+  mutate(cfr_text = sprintf("%.1f (%.1f to %.1f)", cfr_pct, lower, upper)) |>
+  select(state, cases, incidence_per_100k, deaths, cfr_text) |>
+  kable(format = "pipe",
+        caption = "Incidence and case fatality rate by state (95% confidence interval in brackets). {#tbl-rates}",
+        col.names = c("State", "Cases", "Per 100,000", "Deaths", "CFR % (95% CI)"),
+        align = "lrrrr")
+```
+
+#@ lesson-02-a-report-that-adapts | step-02-the-lga-table | qmd | setup
+```{r}
+#| label: setup
+#| include: false
+library(here)
+library(knitr)
+source(here("R", "epi_functions.R"))      # the functions from Module 3
+source(here("R", "report_helpers.R"))     # the helpers for this report
+
+all_data   <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+population <- read_csv(here("data", "reference", "population.csv"), show_col_types = FALSE)
+
+# the parameter chooses what the report is about
+is_all   <- params$state == "All"
+area     <- if (is_all) "All states" else params$state
+linelist <- if (is_all) all_data else filter(all_data, state == params$state)
+
+# the numbers the text will use
+total      <- nrow(linelist)
+n_weeks    <- n_distinct(linelist$epi_week)
+first_week <- min(linelist$epi_week)
+last_week  <- max(linelist$epi_week)
+by_state   <- count_pct(linelist, state) |> arrange(desc(cases))
+top_state  <- by_state$state[1]
+top_n      <- by_state$cases[1]
+top_pct    <- by_state$percent[1]
+deaths     <- sum(linelist$outcome == "Died", na.rm = TRUE)
+cfr_all    <- cfr_ci(deaths, total)
+
+# for a report about one state
+share      <- round(total / nrow(all_data) * 100, 1)       # its share of all cases
+top_lgas   <- linelist |>
+  count(lga, name = "cases") |>
+  mutate(percent = round(cases / total * 100, 1)) |>
+  arrange(desc(cases)) |>
+  slice_head(n = 5)
+```
+
+#@ lesson-02-a-report-that-adapts | step-02-the-lga-table | qmd | p_place
+```{r}
+#| results: asis
+if (is_all) {
+  cat("@tbl-state lists the cases in each state. ", top_state, " is on top, with ", top_pct, "% of all cases.", sep = "")
+} else {
+  cat("@tbl-lga lists the LGAs of ", params$state, " with the most cases.", sep = "")
+}
+```
+
+#@ lesson-02-a-report-that-adapts | step-02-the-lga-table | qmd | tbl_lga | before=fig_incidence
+```{r}
+#| results: asis
+#| eval: !expr isFALSE(is_all)
+kable(top_lgas, format = "pipe",
+      caption = "The LGAs with the most cases. {#tbl-lga}",
+      col.names = c("LGA", "Cases", "% of cases in the state"),
+      align = "lrr")
+```
+
+#@ lesson-02-a-report-that-adapts | step-03-state-messages | rhelp | rhelp
+# report_helpers.R
+# Small helpers for the Quarto report (Modules 4 and 5).
+#
+# SIMULATED DATA: state and LGA names are real places, but every case is invented.
+
+# A row of KPI boxes. Returns raw Typst for a Quarto chunk with  results: asis
+kpi_row <- function(values, labels) {
+  boxes <- paste0('kpi("', values, '", "', labels, '")', collapse = ", ")
+  paste0("```{=typst}\n#grid(columns: (1fr,) * ", length(values), ", gutter: 8pt, ", boxes, ")\n```")
+}
+
+# Key messages for a report about ONE state.
+#   df         the cases of that state
+#   all_df     all cases (same weeks), to compare with the country
+#   population the state populations
+state_messages <- function(df, all_df, population) {
+  area   <- df$state[1]
+  n      <- nrow(df)
+  deaths <- sum(df$outcome == "Died", na.rm = TRUE)
+  cfr    <- cfr_ci(deaths, n)
+  inc    <- incidence_table(df, population)$incidence_per_100k
+  nat    <- round(nrow(all_df) / sum(population$population) * 100000, 1)
+  peak_n <- max(count(df, epi_week)$n)
+  lga    <- count(df, lga, name = "cases") |> arrange(desc(cases)) |> slice_head(n = 1)
+  c(
+    sprintf("%d cases were reported in %s in %d weeks (%s to %s).",
+            n, area, n_distinct(df$epi_week), min(df$epi_week), max(df$epi_week)),
+    sprintf("%s accounts for %.1f%% of the %d cases reported in the country.", area, n / nrow(all_df) * 100, nrow(all_df)),
+    sprintf("Incidence in %s was %.1f cases per 100,000 people (all states together: %.1f).", area, inc, nat),
+    sprintf("%d %s died (CFR %.1f%%, 95%% CI %.1f to %.1f).",
+            deaths, if (deaths == 1) "case" else "cases", cfr[["cfr_pct"]], cfr[["lower"]], cfr[["upper"]]),
+    sprintf("The peak week was %s, with %d cases. %s had the most cases of any LGA: %d.",
+            peak_week(df), peak_n, lga$lga, lga$cases)
+  )
+}
+
+#@ lesson-02-a-report-that-adapts | step-03-state-messages | qmd | keymsg
+::: {.callout-note title="Key messages"}
+```{r}
+#| results: asis
+msgs <- if (is_all) key_messages(linelist, population) else state_messages(linelist, all_data, population)
+cat(paste0("- ", msgs), sep = "\n")
+```
+:::
+
+#@ lesson-02-a-report-that-adapts | step-04-summary-and-signal | qmd | setup
+```{r}
+#| label: setup
+#| include: false
+library(here)
+library(knitr)
+source(here("R", "epi_functions.R"))      # the functions from Module 3
+source(here("R", "report_helpers.R"))     # the helpers for this report
+
+all_data   <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+population <- read_csv(here("data", "reference", "population.csv"), show_col_types = FALSE)
+
+# the parameter chooses what the report is about
+is_all   <- params$state == "All"
+area     <- if (is_all) "All states" else params$state
+linelist <- if (is_all) all_data else filter(all_data, state == params$state)
+
+# the numbers the text will use
+total      <- nrow(linelist)
+n_weeks    <- n_distinct(linelist$epi_week)
+first_week <- min(linelist$epi_week)
+last_week  <- max(linelist$epi_week)
+by_state   <- count_pct(linelist, state) |> arrange(desc(cases))
+top_state  <- by_state$state[1]
+top_n      <- by_state$cases[1]
+top_pct    <- by_state$percent[1]
+deaths     <- sum(linelist$outcome == "Died", na.rm = TRUE)
+cfr_all    <- cfr_ci(deaths, total)
+
+# for a report about one state
+share      <- round(total / nrow(all_data) * 100, 1)       # its share of all cases
+top_lgas   <- linelist |>
+  count(lga, name = "cases") |>
+  mutate(percent = round(cases / total * 100, 1)) |>
+  arrange(desc(cases)) |>
+  slice_head(n = 5)
+
+# the last week against the peak
+weekly     <- count(linelist, epi_week, name = "cases")
+peak_cases <- max(weekly$cases)
+last_cases <- weekly$cases[weekly$epi_week == last_week]
+
+# the opening sentence depends on the area
+intro <- if (is_all) {
+  sprintf("Between %s and %s, **%d cases** were reported in %d states over %d weeks. %s reported the most cases (%d, or %s%% of the total).",
+          first_week, last_week, total, n_distinct(linelist$state), n_weeks, top_state, top_n, top_pct)
+} else {
+  sprintf("Between %s and %s, **%d cases** were reported in %s over %d weeks. This is %s%% of all %d cases reported in the country.",
+          first_week, last_week, total, params$state, n_weeks, share, nrow(all_data))
+}
+```
+
+#@ lesson-02-a-report-that-adapts | step-04-summary-and-signal | qmd | p_summary
+`r intro`
+
+#@ lesson-02-a-report-that-adapts | step-04-summary-and-signal | qmd | p_situation
+@fig-curve shows how the outbreak developed week by week. The peak was in `r peak_week(linelist)` (`r peak_cases` cases); in the latest week (`r last_week`) there were `r last_cases` cases.
+
+#@ lesson-02-a-report-that-adapts | step-04-summary-and-signal | qmd | fig_cfr
+```{r}
+#| label: fig-cfr
+#| fig-cap: "Case fatality rate by state, with 95% confidence intervals."
+#| fig-width: 7
+#| fig-height: 2.8
+#| eval: !expr is_all
+cfr_chart(cfr_table(linelist))
+```
+
+#@ lesson-02-a-report-that-adapts | step-04-summary-and-signal | qmd | p_severity | before=fig_cfr
+```{r}
+#| results: asis
+#| eval: !expr isFALSE(is_all)
+cat(sprintf("In %s, %d of %d cases died: a case fatality rate of %.1f%% (95%% CI %.1f to %.1f).",
+            params$state, deaths, total, cfr_all[["cfr_pct"]], cfr_all[["lower"]], cfr_all[["upper"]]))
+```
+
+#@ lesson-02-a-report-that-adapts | step-04-summary-and-signal | qmd | kpis
+```{r}
+#| results: asis
+if (is_all) {
+  cat(kpi_row(
+    values = c(total, deaths, paste0(cfr_all[["cfr_pct"]], "%"), peak_week(linelist)),
+    labels = c("Cases", "Deaths", "Case fatality rate", "Peak week")))
+} else {
+  cat(kpi_row(
+    values = c(total, deaths, paste0(cfr_all[["cfr_pct"]], "%"), paste0(share, "%")),
+    labels = c("Cases", "Deaths", "Case fatality rate", "Share of national cases")))
+}
+```
+
+#@ lesson-02-a-report-that-adapts | step-04-summary-and-signal | qmd | alert_values
+```{r}
+#| label: alert-values
+#| include: false
+#| eval: !expr is_all
+signal  <- latest_week_signal(linelist)
+flagged <- signal$state[signal$signal]
+```
+
+#@ lesson-02-a-report-that-adapts | step-04-summary-and-signal | qmd | p_alert
+```{r}
+#| results: asis
+#| eval: !expr is_all
+cat("In the latest week (", last_week, "), ",
+    if (length(flagged) == 0) "no state" else paste(flagged, collapse = " and "),
+    " reported more than 1.5 times its recent average. A signal is a prompt to look closer, not a diagnosis.", sep = "")
+```
+
+#@ lesson-02-a-report-that-adapts | step-04-summary-and-signal | qmd | tbl_signal
+```{r}
+#| results: asis
+#| eval: !expr is_all
+signal |>
+  mutate(signal = if_else(signal, "YES", "no")) |>
+  kable(format = "pipe",
+        caption = "Cases in the latest week against the average of the four weeks before. {#tbl-signal}",
+        col.names = c("State", "Latest week", "Average before", "Ratio", "Signal"),
+        align = "lrrrc")
+```
+
+#@ lesson-03-render-from-r | step-01-quarto-render | script | script
+# scripts/05-render-reports.R
+# Render the situation report from R.
+
+library(here)
+library(quarto)
+
+quarto_render(
+  input          = here("reports", "sitrep.qmd"),
+  execute_params = list(state = "Borno"),
+  output_file    = "sitrep_Borno.pdf"
+)
+
+#@ lesson-03-render-from-r | step-02-move-the-file | script | script
+# scripts/05-render-reports.R
+# Render the situation report from R.
+
+library(here)
+library(quarto)
+
+state <- "Borno"
+file  <- paste0("sitrep_2026-W46_", state, ".pdf")
+
+quarto_render(
+  input          = here("reports", "sitrep.qmd"),
+  execute_params = list(state = state),
+  output_file    = file
+)
+
+# Quarto saves the PDF next to the .qmd file: move it to its own folder
+dir.create(here("output", "reports"), recursive = TRUE, showWarnings = FALSE)
+file.rename(here("reports", file), here("output", "reports", file))
+cat("Saved output/reports/", file, "\n", sep = "")
+
+#@ lesson-03-render-from-r | step-03-a-function | rrender | rrender
+# render_helpers.R
+# Render the situation report for one area. Used by scripts/05-render-reports.R.
+#
+# SIMULATED DATA: state and LGA names are real places, but every case is invented.
+
+library(here)
+library(quarto)
+
+# the file name: sitrep_<last week>_<area>.pdf
+report_name <- function(state, week_to) {
+  paste0("sitrep_", week_to, "_", state, ".pdf")
+}
+
+# render the report for one state ("All" = the whole country); returns the path of the PDF
+render_report <- function(state, week_to = "2026-W46", out_dir = here("output", "reports")) {
+  dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+  file <- report_name(state, week_to)
+  quarto_render(
+    input          = here("reports", "sitrep.qmd"),
+    execute_params = list(state = state),
+    output_file    = file,
+    quiet          = TRUE
+  )
+  file.rename(here("reports", file), file.path(out_dir, file))
+  file.path(out_dir, file)
+}
+
+#@ lesson-03-render-from-r | step-03-a-function | script | script
+# scripts/05-render-reports.R
+# Render the situation report from R.
+
+library(here)
+source(here("R", "render_helpers.R"))
+
+path <- render_report("Borno")
+cat("Saved", path, "\n")
+
+#@ lesson-04-one-report-per-state | step-01-a-loop | script | script
+# scripts/05-render-reports.R
+# Render the situation report for every state and for the whole country.
+
+library(here)
+library(readr)
+library(purrr)
+source(here("R", "render_helpers.R"))
+
+linelist <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+states   <- c("All", sort(unique(linelist$state)))
+
+walk(states, render_report)
+cat("Rendered", length(states), "reports\n")
+
+#@ lesson-04-one-report-per-state | step-02-progress-messages | rrender | rrender
+# render_helpers.R
+# Render the situation report for one area. Used by scripts/05-render-reports.R.
+#
+# SIMULATED DATA: state and LGA names are real places, but every case is invented.
+
+library(here)
+library(quarto)
+
+# the file name: sitrep_<last week>_<area>.pdf
+report_name <- function(state, week_to) {
+  paste0("sitrep_", week_to, "_", state, ".pdf")
+}
+
+# render the report for one state ("All" = the whole country); returns the path of the PDF
+render_report <- function(state, week_to = "2026-W46", out_dir = here("output", "reports")) {
+  dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+  file  <- report_name(state, week_to)
+  start <- Sys.time()
+  cat("Rendering", state, "... ")
+  quarto_render(
+    input          = here("reports", "sitrep.qmd"),
+    execute_params = list(state = state),
+    output_file    = file,
+    quiet          = TRUE
+  )
+  file.rename(here("reports", file), file.path(out_dir, file))
+  cat("done in", round(as.numeric(difftime(Sys.time(), start, units = "secs")), 1), "s\n")
+  file.path(out_dir, file)
+}
+
+#@ lesson-04-one-report-per-state | step-03-a-results-table | rrender | rrender
+# render_helpers.R
+# Render the situation report for one area. Used by scripts/05-render-reports.R.
+#
+# SIMULATED DATA: state and LGA names are real places, but every case is invented.
+
+library(here)
+library(quarto)
+library(tibble)
+
+# the file name: sitrep_<last week>_<area>.pdf
+report_name <- function(state, week_to) {
+  paste0("sitrep_", week_to, "_", state, ".pdf")
+}
+
+# render the report for one state ("All" = the whole country); returns ONE ROW describing what happened
+render_report <- function(state, week_to = "2026-W46", out_dir = here("output", "reports")) {
+  dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+  file  <- report_name(state, week_to)
+  start <- Sys.time()
+  cat("Rendering", state, "... ")
+  quarto_render(
+    input          = here("reports", "sitrep.qmd"),
+    execute_params = list(state = state),
+    output_file    = file,
+    quiet          = TRUE
+  )
+  file.rename(here("reports", file), file.path(out_dir, file))
+  secs <- round(as.numeric(difftime(Sys.time(), start, units = "secs")), 1)
+  cat("done in", secs, "s\n")
+  tibble(state = state, week_to = week_to, file = file, seconds = secs)
+}
+
+#@ lesson-04-one-report-per-state | step-03-a-results-table | script | script
+# scripts/05-render-reports.R
+# Render the situation report for every state and for the whole country.
+
+library(here)
+library(readr)
+library(purrr)
+source(here("R", "render_helpers.R"))
+
+linelist <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+states   <- c("All", sort(unique(linelist$state)))
+
+results <- map(states, render_report) |> list_rbind()
+print(results)
+
+#@ lesson-05-choose-the-week | step-01-the-week-parameter | qmd | yaml
+---
+title: "Weekly Situation Report"
+subtitle: "Simulated outbreak line list, 2026-W35 to 2026-W46"
+org: "Business Data Laboratory"
+period: "2026-W35 to 2026-W46"
+prepared-by: "Prepared with R, Quarto and Typst · SIMULATED DATA for training"
+params:
+  state: "All"
+  week_to: "2026-W46"
+format:
+  typst:
+    template-partials:
+      - typst-template.typ
+      - typst-show.typ
+    fig-format: png
+    fig-dpi: 200
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+#@ lesson-05-choose-the-week | step-01-the-week-parameter | qmd | setup
+```{r}
+#| label: setup
+#| include: false
+library(here)
+library(knitr)
+source(here("R", "epi_functions.R"))      # the functions from Module 3
+source(here("R", "report_helpers.R"))     # the helpers for this report
+
+raw_data   <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+population <- read_csv(here("data", "reference", "population.csv"), show_col_types = FALSE)
+
+# the parameters choose what the report is about: the area and the last week included
+is_all   <- params$state == "All"
+area     <- if (is_all) "All states" else params$state
+all_data <- filter(raw_data, epi_week <= params$week_to)
+linelist <- if (is_all) all_data else filter(all_data, state == params$state)
+
+# the numbers the text will use
+total      <- nrow(linelist)
+n_weeks    <- n_distinct(linelist$epi_week)
+first_week <- min(linelist$epi_week)
+last_week  <- max(linelist$epi_week)
+by_state   <- count_pct(linelist, state) |> arrange(desc(cases))
+top_state  <- by_state$state[1]
+top_n      <- by_state$cases[1]
+top_pct    <- by_state$percent[1]
+deaths     <- sum(linelist$outcome == "Died", na.rm = TRUE)
+cfr_all    <- cfr_ci(deaths, total)
+
+# for a report about one state
+share      <- round(total / nrow(all_data) * 100, 1)       # its share of all cases
+top_lgas   <- linelist |>
+  count(lga, name = "cases") |>
+  mutate(percent = round(cases / total * 100, 1)) |>
+  arrange(desc(cases)) |>
+  slice_head(n = 5)
+
+# the last week against the peak
+weekly     <- count(linelist, epi_week, name = "cases")
+peak_cases <- max(weekly$cases)
+last_cases <- weekly$cases[weekly$epi_week == last_week]
+
+# the opening sentence depends on the area
+intro <- if (is_all) {
+  sprintf("Between %s and %s, **%d cases** were reported in %d states over %d weeks. %s reported the most cases (%d, or %s%% of the total).",
+          first_week, last_week, total, n_distinct(linelist$state), n_weeks, top_state, top_n, top_pct)
+} else {
+  sprintf("Between %s and %s, **%d cases** were reported in %s over %d weeks. This is %s%% of all %d cases reported in the country.",
+          first_week, last_week, total, params$state, n_weeks, share, nrow(all_data))
+}
+```
+
+#@ lesson-05-choose-the-week | step-02-the-banner | rrender | rrender
+# render_helpers.R
+# Render the situation report for one area. Used by scripts/05-render-reports.R.
+#
+# SIMULATED DATA: state and LGA names are real places, but every case is invented.
+
+library(here)
+library(quarto)
+library(tibble)
+
+# the file name: sitrep_<last week>_<area>.pdf
+report_name <- function(state, week_to) {
+  paste0("sitrep_", week_to, "_", state, ".pdf")
+}
+
+# render the report for one state ("All" = the whole country); returns ONE ROW describing what happened
+render_report <- function(state, week_to = "2026-W46", first_week = "2026-W35", out_dir = here("output", "reports")) {
+  dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+  file  <- report_name(state, week_to)
+  start <- Sys.time()
+  cat("Rendering", state, "... ")
+  quarto_render(
+    input          = here("reports", "sitrep.qmd"),
+    execute_params = list(state = state, week_to = week_to),
+    metadata       = list(
+      subtitle = paste0(if (state == "All") "All states" else state, ": simulated outbreak line list, ", first_week, " to ", week_to),
+      period   = paste(first_week, "to", week_to)
+    ),
+    output_file    = file,
+    quiet          = TRUE
+  )
+  file.rename(here("reports", file), file.path(out_dir, file))
+  secs <- round(as.numeric(difftime(Sys.time(), start, units = "secs")), 1)
+  cat("done in", secs, "s\n")
+  tibble(state = state, week_to = week_to, file = file, seconds = secs)
+}
+
+#@ lesson-05-choose-the-week | step-02-the-banner | script | script
+# scripts/05-render-reports.R
+# Render the situation report for every state and for the whole country.
+
+library(here)
+library(readr)
+library(purrr)
+source(here("R", "render_helpers.R"))
+
+linelist <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+states   <- c("All", sort(unique(linelist$state)))
+
+results <- map(states, render_report, week_to = "2026-W44") |> list_rbind()
+print(results)
+
+#@ lesson-05-choose-the-week | step-03-a-table-of-jobs | script | script
+# scripts/05-render-reports.R
+# Render the situation report for every state and for the whole country.
+
+library(here)
+library(readr)
+library(purrr)
+library(tibble)
+source(here("R", "render_helpers.R"))
+
+linelist <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+week_to  <- max(linelist$epi_week)                  # the last week in the data
+states   <- c("All", sort(unique(linelist$state)))
+
+# one row per report to make: its state and its last week
+to_make <- tibble(state = states, week_to = week_to)
+results <- pmap(to_make, render_report) |> list_rbind()
+print(results)
+
+#@ lesson-06-reports-that-do-not-break | step-01-check-the-parameters | qmd | setup
+```{r}
+#| label: setup
+#| include: false
+library(here)
+library(knitr)
+source(here("R", "epi_functions.R"))      # the functions from Module 3
+source(here("R", "report_helpers.R"))     # the helpers for this report
+
+raw_data   <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+population <- read_csv(here("data", "reference", "population.csv"), show_col_types = FALSE)
+
+# stop early, with a clear message, if a parameter makes no sense
+known_states <- c("All", sort(unique(raw_data$state)))
+known_weeks  <- sort(unique(raw_data$epi_week))
+if (!params$state %in% known_states)
+  stop("Unknown state '", params$state, "'. Choose one of: ", paste(known_states, collapse = ", "), call. = FALSE)
+if (!params$week_to %in% known_weeks)
+  stop("Unknown week '", params$week_to, "'. Choose a week from ", min(known_weeks), " to ", max(known_weeks), call. = FALSE)
+
+# the parameters choose what the report is about: the area and the last week included
+is_all   <- params$state == "All"
+area     <- if (is_all) "All states" else params$state
+all_data <- filter(raw_data, epi_week <= params$week_to)
+linelist <- if (is_all) all_data else filter(all_data, state == params$state)
+
+# the numbers the text will use
+total      <- nrow(linelist)
+n_weeks    <- n_distinct(linelist$epi_week)
+first_week <- min(linelist$epi_week)
+last_week  <- max(linelist$epi_week)
+by_state   <- count_pct(linelist, state) |> arrange(desc(cases))
+top_state  <- by_state$state[1]
+top_n      <- by_state$cases[1]
+top_pct    <- by_state$percent[1]
+deaths     <- sum(linelist$outcome == "Died", na.rm = TRUE)
+cfr_all    <- cfr_ci(deaths, total)
+
+# for a report about one state
+share      <- round(total / nrow(all_data) * 100, 1)       # its share of all cases
+top_lgas   <- linelist |>
+  count(lga, name = "cases") |>
+  mutate(percent = round(cases / total * 100, 1)) |>
+  arrange(desc(cases)) |>
+  slice_head(n = 5)
+
+# the last week against the peak
+weekly     <- count(linelist, epi_week, name = "cases")
+peak_cases <- max(weekly$cases)
+last_cases <- weekly$cases[weekly$epi_week == last_week]
+
+# the opening sentence depends on the area
+intro <- if (is_all) {
+  sprintf("Between %s and %s, **%d cases** were reported in %d states over %d weeks. %s reported the most cases (%d, or %s%% of the total).",
+          first_week, last_week, total, n_distinct(linelist$state), n_weeks, top_state, top_n, top_pct)
+} else {
+  sprintf("Between %s and %s, **%d cases** were reported in %s over %d weeks. This is %s%% of all %d cases reported in the country.",
+          first_week, last_week, total, params$state, n_weeks, share, nrow(all_data))
+}
+```
+
+#@ lesson-06-reports-that-do-not-break | step-02-keep-going | rrender | rrender
+# render_helpers.R
+# Render the situation report for one area. Used by scripts/05-render-reports.R.
+#
+# SIMULATED DATA: state and LGA names are real places, but every case is invented.
+
+library(here)
+library(quarto)
+library(tibble)
+
+# the file name: sitrep_<last week>_<area>.pdf
+report_name <- function(state, week_to) {
+  paste0("sitrep_", week_to, "_", state, ".pdf")
+}
+
+# render the report for one state ("All" = the whole country).
+# It never stops the loop: it returns ONE ROW saying whether the report worked.
+render_report <- function(state, week_to = "2026-W46", first_week = "2026-W35", out_dir = here("output", "reports")) {
+  dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+  file  <- report_name(state, week_to)
+  start <- Sys.time()
+  error <- tryCatch({
+    quarto_render(
+      input          = here("reports", "sitrep.qmd"),
+      execute_params = list(state = state, week_to = week_to),
+      metadata       = list(
+        subtitle = paste0(if (state == "All") "All states" else state, ": simulated outbreak line list, ", first_week, " to ", week_to),
+        period   = paste(first_week, "to", week_to)
+      ),
+      output_file    = file,
+      quiet          = TRUE
+    )
+    file.rename(here("reports", file), file.path(out_dir, file))
+    NA_character_
+  }, error = function(e) strsplit(conditionMessage(e), "\n")[[1]][1])
+  secs   <- round(as.numeric(difftime(Sys.time(), start, units = "secs")), 1)
+  status <- if (is.na(error)) "ok" else "FAILED"
+  cat(sprintf("%-8s %-7s %5.1f s\n", state, status, secs))
+  tibble(state = state, week_to = week_to, file = if (is.na(error)) file else NA_character_,
+         status = status, seconds = secs, error = error)
+}
+
+#@ lesson-06-reports-that-do-not-break | step-03-the-manifest | script | script
+# scripts/05-render-reports.R
+# Render the situation report for every state and for the whole country.
+
+library(here)
+library(readr)
+library(purrr)
+library(tibble)
+source(here("R", "render_helpers.R"))
+
+linelist <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+week_to  <- max(linelist$epi_week)                  # the last week in the data
+states   <- c("All", sort(unique(linelist$state)))
+
+# one row per report to make: its state and its last week
+to_make <- tibble(state = states, week_to = week_to)
+results <- pmap(to_make, render_report) |> list_rbind()
+
+# a list of what was made: one row per report
+write_csv(results, here("output", "reports", "manifest.csv"))
+print(results)
+
+#@ lesson-07-one-command | step-01-the-week-argument | script | script
+# scripts/05-render-reports.R
+# Render the situation report for every state and for the whole country.
+#
+# Usage:   Rscript scripts/05-render-reports.R             (the last week in the data)
+#          Rscript scripts/05-render-reports.R 2026-W44    (as of that week)
+
+library(here)
+library(readr)
+library(purrr)
+library(tibble)
+source(here("R", "render_helpers.R"))
+
+linelist <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+args     <- commandArgs(trailingOnly = TRUE)          # what you type after the file name
+week_to  <- if (length(args) >= 1) args[1] else max(linelist$epi_week)
+states   <- c("All", sort(unique(linelist$state)))
+
+# one row per report to make: its state and its last week
+to_make <- tibble(state = states, week_to = week_to)
+results <- pmap(to_make, render_report) |> list_rbind()
+
+# a list of what was made: one row per report
+write_csv(results, here("output", "reports", "manifest.csv"))
+print(results)
+
+#@ lesson-07-one-command | step-02-a-summary-line | script | script
+# scripts/05-render-reports.R
+# Render the situation report for every state and for the whole country.
+#
+# Usage:   Rscript scripts/05-render-reports.R             (the last week in the data)
+#          Rscript scripts/05-render-reports.R 2026-W44    (as of that week)
+
+library(here)
+library(readr)
+library(purrr)
+library(tibble)
+source(here("R", "render_helpers.R"))
+
+linelist <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+args     <- commandArgs(trailingOnly = TRUE)          # what you type after the file name
+week_to  <- if (length(args) >= 1) args[1] else max(linelist$epi_week)
+states   <- c("All", sort(unique(linelist$state)))
+started  <- Sys.time()
+
+# one row per report to make: its state and its last week
+to_make <- tibble(state = states, week_to = week_to)
+results <- pmap(to_make, render_report) |> list_rbind()
+
+# a list of what was made: one row per report
+write_csv(results, here("output", "reports", "manifest.csv"))
+
+n_ok   <- sum(results$status == "ok")
+n_bad  <- sum(results$status != "ok")
+secs   <- as.numeric(difftime(Sys.time(), started, units = "secs"))
+cat(sprintf("\nRendered %d reports for %s in %.0f s: %d ok, %d failed\n", nrow(results), week_to, secs, n_ok, n_bad))
+
+#@ lesson-07-one-command | step-03-exit-status | script | script
+# scripts/05-render-reports.R
+# Render the situation report for every state and for the whole country.
+#
+# Usage:   Rscript scripts/05-render-reports.R             (the last week in the data)
+#          Rscript scripts/05-render-reports.R 2026-W44    (as of that week)
+
+library(here)
+library(readr)
+library(purrr)
+library(tibble)
+source(here("R", "render_helpers.R"))
+
+linelist <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+args     <- commandArgs(trailingOnly = TRUE)          # what you type after the file name
+week_to  <- if (length(args) >= 1) args[1] else max(linelist$epi_week)
+states   <- c("All", sort(unique(linelist$state)))
+started  <- Sys.time()
+
+# one row per report to make: its state and its last week
+to_make <- tibble(state = states, week_to = week_to)
+results <- pmap(to_make, render_report) |> list_rbind()
+
+# a list of what was made: one row per report
+write_csv(results, here("output", "reports", "manifest.csv"))
+
+n_ok   <- sum(results$status == "ok")
+n_bad  <- sum(results$status != "ok")
+secs   <- as.numeric(difftime(Sys.time(), started, units = "secs"))
+cat(sprintf("\nRendered %d reports for %s in %.0f s: %d ok, %d failed\n", nrow(results), week_to, secs, n_ok, n_bad))
+
+# tell the computer (and later GitHub Actions) whether it worked: 0 = fine, 1 = something failed
+if (n_bad > 0) quit(status = 1)
+

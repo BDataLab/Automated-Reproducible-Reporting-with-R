@@ -1,0 +1,18 @@
+---
+title: "Exercise report"
+org: "Business Data Laboratory"
+period: "2026-W35 to 2026-W46"
+prepared-by: "Exercise 4.5"
+format:
+  typst:
+    template-partials:
+      - ex45/typst-template.typ
+      - ex45/typst-show.typ
+execute:
+  echo: false
+---
+
+
+# Summary
+
+A short report to try out a Typst template.

@@ -1,0 +1,27 @@
+---
+title: "Exercise 6.3"
+format: dashboard
+---
+
+```{r}
+#| label: setup
+#| include: false
+source("../R/epi_functions.R")
+linelist <- read_csv("../data/clean/linelist_clean.csv", show_col_types = FALSE)
+```
+
+# Top three
+
+## Row {.tabset}
+
+```{r}
+#| results: asis
+# the three states with the most cases
+top3 <- count_pct(linelist, state) |> arrange(desc(cases)) |> slice_head(n = 3) |> pull(state)
+
+for (st in top3) {
+  cat("### ", st, "\n\n", sep = "")
+  print(epi_curve(filter(linelist, state == st)))
+  cat("\n\n")
+}
+```

@@ -1,0 +1,31 @@
+---
+title: "Exercise 6.1"
+format: dashboard
+---
+
+```{r}
+#| label: setup
+#| include: false
+source("../R/epi_functions.R")
+linelist <- read_csv("../data/clean/linelist_clean.csv", show_col_types = FALSE)
+```
+
+## Row
+
+```{r}
+#| content: valuebox
+#| title: "Cases"
+list(icon = "people", color = "primary", value = nrow(linelist))
+```
+
+```{r}
+#| content: valuebox
+#| title: "States"
+list(icon = "geo-alt", color = "info", value = n_distinct(linelist$state))
+```
+
+```{r}
+#| content: valuebox
+#| title: "Median age"
+list(icon = "person", color = "secondary", value = median(linelist$age, na.rm = TRUE))
+```

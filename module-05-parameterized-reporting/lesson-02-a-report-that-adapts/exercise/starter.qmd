@@ -1,0 +1,27 @@
+---
+title: "Exercise report"
+params:
+  state: "All"
+format: typst
+execute:
+  echo: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(here)
+source(here("R", "epi_functions.R"))
+all_data <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+```
+
+```{r}
+#| include: false
+is_all   <- params$state == "All"
+linelist <- if (is_all) all_data else filter(all_data, state == params$state)
+share    <- round(nrow(linelist) / nrow(all_data) * 100, 1)
+```
+
+# Summary
+
+<!-- TODO: a chunk that prints "Kano accounts for 13.7% of all 847 cases." only when the report is about one state -->

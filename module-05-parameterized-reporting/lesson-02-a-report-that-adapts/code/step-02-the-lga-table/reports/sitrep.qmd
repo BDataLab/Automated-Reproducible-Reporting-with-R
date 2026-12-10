@@ -1,0 +1,207 @@
+---
+title: "Weekly Situation Report"
+subtitle: "Simulated outbreak line list, 2026-W35 to 2026-W46"
+org: "Business Data Laboratory"
+period: "2026-W35 to 2026-W46"
+prepared-by: "Prepared with R, Quarto and Typst · SIMULATED DATA for training"
+params:
+  state: "All"
+format:
+  typst:
+    template-partials:
+      - typst-template.typ
+      - typst-show.typ
+    fig-format: png
+    fig-dpi: 200
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(here)
+library(knitr)
+source(here("R", "epi_functions.R"))      # the functions from Module 3
+source(here("R", "report_helpers.R"))     # the helpers for this report
+
+all_data   <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+population <- read_csv(here("data", "reference", "population.csv"), show_col_types = FALSE)
+
+# the parameter chooses what the report is about
+is_all   <- params$state == "All"
+area     <- if (is_all) "All states" else params$state
+linelist <- if (is_all) all_data else filter(all_data, state == params$state)
+
+# the numbers the text will use
+total      <- nrow(linelist)
+n_weeks    <- n_distinct(linelist$epi_week)
+first_week <- min(linelist$epi_week)
+last_week  <- max(linelist$epi_week)
+by_state   <- count_pct(linelist, state) |> arrange(desc(cases))
+top_state  <- by_state$state[1]
+top_n      <- by_state$cases[1]
+top_pct    <- by_state$percent[1]
+deaths     <- sum(linelist$outcome == "Died", na.rm = TRUE)
+cfr_all    <- cfr_ci(deaths, total)
+
+# for a report about one state
+share      <- round(total / nrow(all_data) * 100, 1)       # its share of all cases
+top_lgas   <- linelist |>
+  count(lga, name = "cases") |>
+  mutate(percent = round(cases / total * 100, 1)) |>
+  arrange(desc(cases)) |>
+  slice_head(n = 5)
+```
+
+# Summary
+
+**Area:** `r area`  ·  **Weeks:** `r first_week` to `r last_week`
+
+Between `r first_week` and `r last_week`, **`r total` cases** were reported in `r n_distinct(linelist$state)` states over `r n_weeks` weeks. `r top_state` reported the most cases (`r top_n`, or `r top_pct`% of the total).
+
+```{r}
+#| results: asis
+cat(kpi_row(
+  values = c(total, deaths, paste0(cfr_all[["cfr_pct"]], "%"), peak_week(linelist)),
+  labels = c("Cases", "Deaths", "Case fatality rate", "Peak week")))
+```
+
+::: {.callout-note title="Key messages"}
+```{r}
+#| results: asis
+cat(paste0("- ", key_messages(linelist, population)), sep = "\n")
+```
+:::
+
+# Situation
+
+@fig-curve shows how the outbreak developed week by week. The peak was in `r peak_week(linelist)`, and the number of cases has fallen since.
+
+```{r}
+#| label: fig-curve
+#| fig-cap: "Cases by reporting week."
+#| fig-alt: "Bar chart of the number of cases in each reporting week."
+#| fig-width: 7
+#| fig-height: 2.8
+epi_curve(linelist)
+```
+
+{{< pagebreak >}}
+
+# Place
+
+```{r}
+#| results: asis
+if (is_all) {
+  cat("@tbl-state lists the cases in each state. ", top_state, " is on top, with ", top_pct, "% of all cases.", sep = "")
+} else {
+  cat("@tbl-lga lists the LGAs of ", params$state, " with the most cases.", sep = "")
+}
+```
+
+```{r}
+#| results: asis
+#| eval: !expr is_all
+kable(by_state, format = "pipe",
+      caption = "Cases by state. {#tbl-state}",
+      col.names = c("State", "Cases", "% of all cases"),
+      align = "lrr")
+```
+
+```{r}
+#| results: asis
+#| eval: !expr isFALSE(is_all)
+kable(top_lgas, format = "pipe",
+      caption = "The LGAs with the most cases. {#tbl-lga}",
+      col.names = c("LGA", "Cases", "% of cases in the state"),
+      align = "lrr")
+```
+
+```{r}
+#| label: fig-incidence
+#| fig-cap: "Cases per 100,000 people, by state, all weeks together."
+#| fig-width: 7
+#| fig-height: 2.8
+#| eval: !expr is_all
+incidence_chart(incidence_table(linelist, population))
+```
+
+```{r}
+#| results: asis
+#| eval: !expr is_all
+inc <- incidence_table(linelist, population)
+cf  <- cfr_table(linelist)
+inc |>
+  left_join(cf, by = c("state", "cases")) |>
+  mutate(cfr_text = sprintf("%.1f (%.1f to %.1f)", cfr_pct, lower, upper)) |>
+  select(state, cases, incidence_per_100k, deaths, cfr_text) |>
+  kable(format = "pipe",
+        caption = "Incidence and case fatality rate by state (95% confidence interval in brackets). {#tbl-rates}",
+        col.names = c("State", "Cases", "Per 100,000", "Deaths", "CFR % (95% CI)"),
+        align = "lrrrr")
+```
+
+{{< pagebreak >}}
+
+# Severity
+
+```{r}
+#| label: fig-cfr
+#| fig-cap: "Case fatality rate by state, with 95% confidence intervals."
+#| fig-width: 7
+#| fig-height: 2.8
+cfr_chart(cfr_table(linelist))
+```
+
+# People
+
+```{r}
+#| label: fig-pyramid
+#| fig-cap: "Cases by age group and sex."
+#| fig-width: 7
+#| fig-height: 2.8
+age_sex_pyramid(linelist)
+```
+
+{{< pagebreak >}}
+
+# Trend
+
+```{r}
+#| label: fig-trend
+#| fig-cap: "Weekly cases and the 3-week average."
+#| fig-width: 7
+#| fig-height: 2.8
+trend_chart(weekly_trend(linelist))
+```
+
+```{r}
+#| label: alert-values
+#| include: false
+signal  <- latest_week_signal(linelist)
+flagged <- signal$state[signal$signal]
+```
+
+In the latest week (`r last_week`), `r if (length(flagged) == 0) "no state" else paste(flagged, collapse = " and ")` reported more than 1.5 times its recent average. A signal is a prompt to look closer, not a diagnosis.
+
+```{r}
+#| label: tbl-signal
+#| tbl-cap: "Cases in the latest week against the average of the four weeks before."
+signal |>
+  mutate(signal = if_else(signal, "YES", "no")) |>
+  kable(col.names = c("State", "Latest week", "Average before", "Ratio", "Signal"),
+        align = "lrrrc")
+```
+
+{{< pagebreak >}}
+
+# About this report
+
+::: {.callout-warning title="Simulated data"}
+All case data in this report are **simulated**. State and LGA names are real places; every case, date, age and outcome is invented. Not real surveillance data.
+:::
+
+**Method.** Cases are counted by reporting week (`r first_week` to `r last_week`). Incidence uses the 2006 census population of each state. The case fatality rate is deaths divided by cases, with an exact 95% confidence interval. This report is made by a script: run it again with new data and every number, table and chart updates.

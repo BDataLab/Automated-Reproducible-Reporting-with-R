@@ -1,0 +1,12 @@
+project:
+  type: website
+  output-dir: ../exercise-docs
+
+website:
+  title: "Exercise site"
+  navbar:
+    left:
+      - href: index.qmd
+        text: Home
+      - href: about.qmd
+        text: About

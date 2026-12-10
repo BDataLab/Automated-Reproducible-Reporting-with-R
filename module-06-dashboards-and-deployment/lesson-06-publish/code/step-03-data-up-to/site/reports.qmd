@@ -1,0 +1,17 @@
+---
+title: "Reports"
+---
+
+```{r}
+#| include: false
+source("../R/site_helpers.R")
+manifest <- read_csv("../output/reports/manifest.csv", show_col_types = FALSE)
+```
+
+One PDF for the whole country and one for each state. They are rebuilt every week.
+
+```{r}
+#| echo: false
+#| results: asis
+cat(reports_table(manifest), sep = "\n")
+```

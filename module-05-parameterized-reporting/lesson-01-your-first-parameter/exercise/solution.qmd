@@ -1,0 +1,22 @@
+---
+title: "Exercise report"
+params:
+  state: "All"
+format: typst
+execute:
+  echo: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(here)
+source(here("R", "epi_functions.R"))
+all_data <- read_csv(here("data", "clean", "linelist_clean.csv"), show_col_types = FALSE)
+```
+
+```{r}
+linelist <- if (params$state == "All") all_data else filter(all_data, state == params$state)
+```
+
+Cases in `r params$state`: `r nrow(linelist)`.

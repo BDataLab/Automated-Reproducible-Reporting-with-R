@@ -1,0 +1,27 @@
+// typst-template.typ
+// The page layout of the report. Quarto fills in the values from the YAML header.
+
+#let brand  = rgb("#034E54")
+#let accent = rgb("#FA7D6B")
+#let soft   = rgb("#E6F0F0")
+
+#let sitrep(
+  title: "Situation report",
+  subtitle: "",
+  org: "",
+  period: "",
+  prepared-by: "",
+  doc,
+) = {
+
+  set page(paper: "a4", margin: (x: 2cm, top: 2.2cm, bottom: 2cm))
+  set text(font: ("Calibri", "Arial", "Liberation Sans"), size: 10pt)
+  set par(justify: false, leading: 0.65em)
+
+  text(20pt, weight: "bold", fill: brand)[#title]
+  v(0.2em)
+  text(11pt)[#subtitle]
+  v(1em)
+
+  doc
+}

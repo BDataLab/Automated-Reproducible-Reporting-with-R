@@ -1,0 +1,271 @@
+#@ lesson-01-first-workflow | step-01-hello | wf | name
+name: Build site
+
+#@ lesson-01-first-workflow | step-01-hello | wf | on
+on:
+  workflow_dispatch:          # a button on GitHub: "Run workflow"
+
+#@ lesson-01-first-workflow | step-01-hello | wf | jobs
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+
+#@ lesson-01-first-workflow | step-01-hello | wf | s_hello
+      - name: Say hello
+        run: echo "Hello from GitHub Actions"
+
+#@ lesson-01-first-workflow | step-02-checkout | wf | s_checkout | before=s_hello
+      - name: Get the project files
+        uses: actions/checkout@v7
+
+#@ lesson-01-first-workflow | step-02-checkout | wf | s_hello
+      - name: List the files
+        run: ls -la
+
+#@ lesson-01-first-workflow | step-03-run-on-push | wf | on
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:          # a button on GitHub: "Run workflow"
+
+#@ lesson-02-r-and-quarto | step-01-setup-r | wf | s_r | before=s_hello
+      - name: Set up R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+#@ lesson-02-r-and-quarto | step-02-setup-quarto | wf | s_quarto | before=s_hello
+      - name: Set up Quarto
+        uses: quarto-dev/quarto-actions/setup@v2
+
+#@ lesson-02-r-and-quarto | step-03-packages | wf | s_pkgs | before=s_hello
+      - name: Install the R packages
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          cache-version: 1
+          packages: |
+            any::here
+            any::readr
+            any::dplyr
+            any::tidyr
+            any::stringr
+            any::tibble
+            any::purrr
+            any::ggplot2
+            any::knitr
+            any::rmarkdown
+            any::quarto
+
+#@ lesson-02-r-and-quarto | step-04-build | wf | s_hello
+#-
+
+#@ lesson-02-r-and-quarto | step-04-build | wf | s_build
+      - name: Build the site
+        run: Rscript scripts/06-build-site.R
+
+#@ lesson-03-schedule-and-inputs | step-01-schedule | wf | on
+on:
+  schedule:
+    - cron: "0 6 * * 1"       # every Monday at 06:00 UTC
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+#@ lesson-03-schedule-and-inputs | step-02-choose-the-week | wf | on
+on:
+  schedule:
+    - cron: "0 6 * * 1"       # every Monday at 06:00 UTC
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      week:
+        description: "Week to build, for example 2026-W44 (empty = the latest week)"
+        required: false
+        default: ""
+
+#@ lesson-03-schedule-and-inputs | step-02-choose-the-week | wf | s_build
+      - name: Build the site
+        env:
+          WEEK: ${{ inputs.week }}
+        run: Rscript scripts/06-build-site.R $WEEK
+
+#@ lesson-03-schedule-and-inputs | step-03-new-data | wf | on
+on:
+  schedule:
+    - cron: "0 6 * * 1"       # every Monday at 06:00 UTC
+  push:
+    branches: [main]
+    paths:
+      - "data/raw/**"         # a new weekly file
+      - "R/**"
+      - "site/**"
+      - "scripts/**"
+  workflow_dispatch:
+    inputs:
+      week:
+        description: "Week to build, for example 2026-W44 (empty = the latest week)"
+        required: false
+        default: ""
+
+#@ lesson-04-failures-and-summary | step-01-time-limit | wf | jobs
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30       # stop a stuck job instead of waiting for hours
+    steps:
+
+#@ lesson-04-failures-and-summary | step-02-step-summary | sumscript | head
+# scripts/07-step-summary.R
+# Write a short summary of the build as Markdown. On GitHub it is shown on the page of the run.
+#
+# Usage:   Rscript scripts/07-step-summary.R >> "$GITHUB_STEP_SUMMARY"
+
+library(here)
+library(readr)
+
+#@ lesson-04-failures-and-summary | step-02-step-summary | sumscript | body
+manifest_file <- here("output", "reports", "manifest.csv")
+
+cat("## Weekly site build\n\n")
+if (!file.exists(manifest_file)) {
+  cat("No manifest found: the reports were not made.\n")
+} else {
+  m <- read_csv(manifest_file, show_col_types = FALSE)
+  cat(sprintf("**%d reports** for %s: %d ok, %d failed.\n\n", nrow(m), m$week_to[1], sum(m$status == "ok"), sum(m$status != "ok")))
+  cat("| Area | Status | Seconds |\n|:-----|:-------|--------:|\n")
+  cat(sprintf("| %s | %s | %.1f |", m$state, m$status, m$seconds), sep = "\n")
+  cat("\n")
+}
+
+#@ lesson-04-failures-and-summary | step-02-step-summary | wf | s_summary
+      - name: Write the summary
+        if: always()          # also when the build failed
+        run: Rscript scripts/07-step-summary.R >> "$GITHUB_STEP_SUMMARY"
+
+#@ lesson-04-failures-and-summary | step-03-keep-the-logs | wf | s_logs
+      - name: Keep the manifest if the build failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: manifest
+          path: output/reports/manifest.csv
+          if-no-files-found: ignore
+
+#@ lesson-05-publish-pages | step-01-permissions | wf | perms | before=jobs
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+#@ lesson-05-publish-pages | step-02-upload-pages | wf | s_pages
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+
+#@ lesson-05-publish-pages | step-03-deploy-job | wf | deploy
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+#@ lesson-06-safe-and-tidy | step-01-concurrency | wf | conc | before=jobs
+concurrency:
+  group: pages
+  cancel-in-progress: false   # let a running publish finish
+
+#@ lesson-06-safe-and-tidy | step-02-lint-helper | rhelp | head
+# workflow_helpers.R
+# Check a GitHub Actions workflow file BEFORE you push it. Used by scripts/07-check-workflow.R.
+#
+# SIMULATED DATA: state and LGA names are real places, but every case is invented.
+
+library(here)
+library(yaml)
+library(tibble)
+
+#@ lesson-06-safe-and-tidy | step-02-lint-helper | rhelp | check_workflow
+# one row per problem found (an empty table means the file looks fine)
+check_workflow <- function(path = here(".github", "workflows", "build-site.yml")) {
+  problems <- tibble(rule = character(), where = character(), message = character())
+  add <- function(rule, where, message) problems <<- rbind(problems, tibble(rule = rule, where = where, message = message))
+
+  if (!file.exists(path)) { add("file", path, "the workflow file does not exist"); return(problems) }
+  wf <- tryCatch(read_yaml(path), error = function(e) NULL)
+  if (is.null(wf)) { add("yaml", path, "the file is not valid YAML"); return(problems) }
+
+  # YAML reads the key "on" as TRUE (a famous trap): accept both
+  triggers <- wf[["on"]]; if (is.null(triggers)) triggers <- wf[["TRUE"]]
+  if (is.null(triggers)) add("trigger", "on", "no trigger: the workflow would never run")
+  if (is.null(wf$jobs) || length(wf$jobs) == 0) { add("jobs", "jobs", "no jobs"); return(problems) }
+
+  for (job_name in names(wf$jobs)) {
+    job <- wf$jobs[[job_name]]
+    if (is.null(job[["runs-on"]])) add("runs-on", job_name, "the job has no runs-on")
+    if (is.null(job[["timeout-minutes"]])) add("timeout", job_name, "no timeout-minutes: a stuck job runs for up to 6 hours")
+    for (i in seq_along(job$steps)) {
+      step  <- job$steps[[i]]
+      label <- paste0(job_name, ", step ", i)
+      if (!is.null(step$uses) && grepl("@(main|master)$", step$uses))
+        add("pinned", label, paste0(step$uses, " follows a branch that can change: use a version like @v2"))
+      if (!is.null(step$run) && grepl("\\$\\{\\{ *(github\\.event|inputs)\\.", step$run))
+        add("injection", label, "an input is written inside run: pass it with env: and use $NAME instead")
+    }
+  }
+  problems
+}
+
+#@ lesson-06-safe-and-tidy | step-03-lint-script | lint | all
+# scripts/07-check-workflow.R
+# Check the workflow file. Exit status 0 = fine, 1 = problems found.
+#
+# Usage:   Rscript scripts/07-check-workflow.R
+
+library(here)
+source(here("R", "workflow_helpers.R"))
+
+problems <- check_workflow()
+if (nrow(problems) == 0) {
+  cat("Workflow looks fine: no problems found\n")
+} else {
+  print(as.data.frame(problems), right = FALSE)
+  cat(sprintf("\n%d problem(s) found in the workflow\n", nrow(problems)))
+  quit(status = 1)
+}
+
+#@ lesson-07-before-you-push | step-01-lint-first | pre | head
+# scripts/07-preflight.R
+# Do on your own computer what GitHub will do, BEFORE you push.
+#
+# Usage:   Rscript scripts/07-preflight.R             (the latest week)
+#          Rscript scripts/07-preflight.R 2026-W44    (as of that week)
+
+library(here)
+args <- commandArgs(trailingOnly = TRUE)
+week <- if (length(args) >= 1) args[1] else character()
+
+#@ lesson-07-before-you-push | step-01-lint-first | pre | lint
+cat("1/3  Checking the workflow file\n")
+res <- system2("Rscript", shQuote(here("scripts", "07-check-workflow.R")))
+if (res != 0) stop("fix the workflow file first", call. = FALSE)
+
+#@ lesson-07-before-you-push | step-02-run-the-build | pre | build
+cat("2/3  Running the build, as the workflow does\n")
+res <- system2("Rscript", c(shQuote(here("scripts", "06-build-site.R")), week))
+if (res != 0) stop("the build failed: GitHub would show a red cross", call. = FALSE)
+
+#@ lesson-07-before-you-push | step-03-the-summary | pre | summary
+cat("3/3  The summary GitHub would show\n")
+summary_file <- tempfile(fileext = ".md")
+system2("Rscript", shQuote(here("scripts", "07-step-summary.R")), stdout = summary_file)
+cat(readLines(summary_file), sep = "\n")
+cat("\nAll good: you can push\n")

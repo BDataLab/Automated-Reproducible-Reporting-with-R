@@ -1,0 +1,87 @@
+---
+title: "Outbreak dashboard"
+format: dashboard
+params:
+  week_to: "2026-W46"
+---
+
+```{r}
+#| label: setup
+#| include: false
+# this file is in the site/ folder, so the project is one folder up: "../"
+source("../R/epi_functions.R")
+linelist <- read_csv("../data/clean/linelist_clean.csv", show_col_types = FALSE) |>
+  filter(epi_week <= params$week_to)                # only the weeks up to the parameter
+
+deaths <- sum(linelist$outcome == "Died", na.rm = TRUE)
+cfr    <- cfr_ci(deaths, nrow(linelist))
+```
+
+# Overview
+
+## Row {height=20%}
+
+```{r}
+#| content: valuebox
+#| title: "Cases"
+list(icon = "people", color = "primary", value = nrow(linelist))
+```
+
+```{r}
+#| content: valuebox
+#| title: "Deaths"
+list(icon = "heart-pulse", color = "danger", value = deaths)
+```
+
+```{r}
+#| content: valuebox
+#| title: "Case fatality rate"
+list(icon = "percent", color = "warning", value = paste0(cfr[["cfr_pct"]], "%"))
+```
+
+```{r}
+#| content: valuebox
+#| title: "Peak week"
+list(icon = "calendar-event", color = "info", value = peak_week(linelist))
+```
+
+## Row
+
+```{r}
+#| title: "Cases per week"
+epi_curve(linelist)
+```
+
+# Details
+
+## Row {.tabset}
+
+```{r}
+#| title: "By state"
+count_pct(linelist, state) |>
+  arrange(desc(cases)) |>
+  knitr::kable(format = "html", col.names = c("State", "Cases", "%"))
+```
+
+```{r}
+#| title: "By age and sex"
+age_sex_pyramid(linelist)
+```
+
+# By state
+
+## Row {.tabset}
+
+```{r}
+#| results: asis
+states <- sort(unique(linelist$state))
+
+for (st in states) {
+  one    <- filter(linelist, state == st)
+  died   <- sum(one$outcome == "Died", na.rm = TRUE)
+  cat("### ", st, "\n\n", sep = "")
+  cat(sprintf("**%s:** %d cases, %d deaths, peak in week %s.\n\n", st, nrow(one), died, peak_week(one)))
+  print(epi_curve(one))
+  cat("\n\n")
+}
+```

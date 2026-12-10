@@ -1,0 +1,13 @@
+# TODO 1: give the workflow a name: "Hello"
+name:
+
+# TODO 2: run it by hand, from the Actions page: the trigger is workflow_dispatch
+on:
+
+jobs:
+  hello:
+    # TODO 3: run on ubuntu-latest
+    runs-on:
+    steps:
+      # TODO 4: first step: get the project files (uses: actions/checkout@v7)
+      # TODO 5: second step: print the line  Hello from my first workflow  with echo (use run:)

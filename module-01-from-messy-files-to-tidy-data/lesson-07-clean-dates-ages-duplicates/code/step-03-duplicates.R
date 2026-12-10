@@ -1,0 +1,106 @@
+# 01-clean.R
+# Module 1 project: clean one week of the raw line list.
+#
+# SIMULATED DATA: state and LGA names are real places, but every case is invented.
+# Run this file from your project folder (the one that contains data/ and scripts/).
+
+library(readr)
+library(dplyr)
+library(stringr)
+library(lubridate)
+library(here)
+
+week <- "2026-W40"   # the week we are cleaning
+
+# 1. IMPORT ----------------------------------------------------------------
+# Read every column as text, so R does not guess wrongly.
+raw <- read_csv(here("data", "raw", paste0("linelist_", week, ".csv")),
+                col_types = cols(.default = col_character()))
+
+glimpse(raw)
+cat("Rows:", nrow(raw), " Columns:", ncol(raw), "\n")
+
+raw |>
+  select(case_id, report_date, state, age, sex, outcome) |>
+  head(8)
+
+# 2. INSPECT: look before you clean -----------------------------------------
+count(raw, state)
+
+count(raw, sex)
+
+count(raw, outcome)
+count(raw, status)
+
+# Ages that are not plain numbers (blank, "unknown", ...)
+raw |>
+  filter(is.na(age) | !str_detect(age, "^[0-9]+$")) |>
+  count(age)
+
+# Ages that are numbers but impossible
+raw |>
+  mutate(age_number = suppressWarnings(as.numeric(age))) |>
+  filter(age_number < 0 | age_number > 110) |>
+  select(case_id, age)
+
+# Dates written day-first (29/09/2026) instead of year-first (2026-09-29)
+raw |>
+  filter(str_detect(onset_date, "/") | str_detect(report_date, "/")) |>
+  select(case_id, report_date, onset_date) |>
+  head(5)
+
+cat("Fully duplicated rows:", sum(duplicated(raw)), "\n")
+cat("Repeated case IDs:   ", sum(duplicated(raw$case_id)), "\n")
+
+# Problems I noticed:
+#   - state names written many ways (capitals, spaces, the word "State")
+#   - sex coded as F, female, f, M, male, m
+#   - some ages are blank or "unknown", and some are impossible
+#   - some dates are day-first
+#   - blank outcome and status values
+#   - duplicated rows
+
+# 3. CLEAN: one fix per step, check after each step -------------------------
+# 3a. Blanks and the word "unknown" become real missing values (NA)
+clean <- raw |>
+  mutate(across(everything(), ~ str_squish(.x))) |>
+  mutate(across(everything(), ~ na_if(.x, ""))) |>
+  mutate(across(everything(), ~ na_if(.x, "unknown")))
+
+count(clean, outcome)
+
+# 3b. State: remove the word "State", fix capitals
+clean <- clean |>
+  mutate(state = str_to_title(str_remove(state, "(?i) *state$")))
+
+count(clean, state)
+
+# 3c. Sex: F / female / f -> Female ; M / male / m -> Male
+clean <- clean |>
+  mutate(sex = case_when(
+    str_to_lower(sex) %in% c("f", "female") ~ "Female",
+    str_to_lower(sex) %in% c("m", "male")   ~ "Male",
+    TRUE ~ NA_character_))
+
+count(clean, sex)
+
+# 3d. Dates: accept both 2026-09-29 and 29/09/2026
+clean <- clean |>
+  mutate(across(c(report_date, onset_date),
+                ~ as_date(parse_date_time(.x, orders = c("Ymd", "dmY")))))
+
+range(clean$report_date)
+
+# 3e. Age: a number; impossible values become missing
+clean <- clean |>
+  mutate(age = suppressWarnings(as.numeric(age)),
+         age = if_else(age < 0 | age > 110, NA_real_, age))
+
+summary(clean$age)
+
+# 3f. Duplicates: keep one row per case
+clean <- clean |>
+  distinct(case_id, .keep_all = TRUE)
+
+cat("Rows after removing duplicates:", nrow(clean), "\n")
+
